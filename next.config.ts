@@ -3,6 +3,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // PGlite ships a WASM binary and must not be bundled by the server compiler.
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Carpet cleaner hire is its own project (swilbraham/deepclean-hire), shown here at /hire.
+  async rewrites() {
+    return [
+      { source: "/hire", destination: "https://deepclean-hire.vercel.app/fresh" },
+      { source: "/hire/:path*", destination: "https://deepclean-hire.vercel.app/hire/:path*" },
+    ];
+  },
   async redirects() {
     return [
       // Retired offers. 301 rather than 404 so old ad links, printed material
