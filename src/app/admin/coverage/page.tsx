@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/marketplace/auth";
 import {
   getOutcodeGeo,
+  getOwnAreas,
   listCoverage,
   listCoverageByCleaner,
   listUncoveredDemand,
   metaPinClusters,
 } from "@/lib/marketplace/repo";
+import { saveOwnAreasAction } from "@/app/admin/actions";
 import { Card } from "@/components/marketplace/shell";
 import CopyButton from "@/components/marketplace/CopyButton";
 import CoverageMap from "@/components/marketplace/CoverageMap";
@@ -42,14 +44,20 @@ const AREA_NAMES: Record<string, string> = {
   NG: "Nottingham",
 };
 
-export default async function CoveragePage() {
+export default async function CoveragePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ own?: string }>;
+}) {
   if (!(await isAdmin())) redirect("/admin");
+  const { own = "" } = await searchParams;
 
-  const [covered, gaps, byCleaner, meta] = await Promise.all([
+  const [covered, gaps, byCleaner, meta, ownAreas] = await Promise.all([
     listCoverage(),
     listUncoveredDemand(),
     listCoverageByCleaner(),
     metaPinClusters(),
+    getOwnAreas(),
   ]);
 
   // The map must never take the Coverage tab down with it: a geocoding
@@ -142,6 +150,48 @@ export default async function CoveragePage() {
         <p className="mt-1 text-sm text-slate-500">
           Every postcode a cleaner claims, and what it has actually produced.
         </p>
+
+        <Card
+          title="Our own areas"
+          description="Postcode districts Fresh For Less works itself. A request from one of these is never offered to the network — it goes straight to RinseHQ for us to price and do."
+        >
+          {own !== "" && (
+            <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">
+              Saved — {own} area{own === "1" ? "" : "s"} are ours.
+            </p>
+          )}
+          <form action={saveOwnAreasAction} className="space-y-3">
+            <label className="block text-sm font-semibold text-slate-700">
+              Outward codes
+              <textarea
+                name="areas"
+                rows={3}
+                defaultValue={ownAreas.join(" ")}
+                placeholder="CH41 CH43 CH62"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+              />
+            </label>
+            <p className="text-xs text-slate-500">
+              Just the first half of the postcode, separated however you like.
+              Anything that isn&apos;t a real outward code is ignored. Leave it
+              empty and every area goes to the network, exactly as before.
+            </p>
+            <button
+              type="submit"
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white"
+            >
+              Save our areas
+            </button>
+          </form>
+          {ownAreas.length > 0 && (
+            <p className="mt-4 text-xs text-slate-500">
+              Ours now:{" "}
+              <span className="font-mono font-semibold text-slate-700">
+                {ownAreas.join(", ")}
+              </span>
+            </p>
+          )}
+        </Card>
 
         <Card
           title="The map"

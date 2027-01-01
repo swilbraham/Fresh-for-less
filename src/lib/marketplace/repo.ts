@@ -14,6 +14,7 @@ import {
 import { firstName } from "./names";
 import { createPaymentLink, squareEnabled } from "./square";
 import { summariseEnquiry } from "./summarise";
+import { forwardToRinseHQ, rinseHqEnabled } from "./rinsehq";
 import { distanceMiles, outcodeCoords } from "./geo";
 import { EXIT_DISCOUNT_HOURS, EXIT_DISCOUNT_PCT } from "./offers";
 import type {
@@ -579,6 +580,54 @@ export async function hasCoverage(outward: string): Promise<boolean> {
     [outward]
   );
   return (row?.n ?? 0) > 0;
+}
+
+/**
+ * The areas Fresh For Less works itself.
+ *
+ * Everywhere else this is a marketplace and a request goes out to whoever
+ * covers that outward. In these areas it does not: we advertised the job, we
+ * do the job, and it is never shown to the network.
+ */
+export async function getOwnAreas(): Promise<string[]> {
+  const rows = await query<{ outward: string }>(
+    `SELECT outward FROM own_areas ORDER BY outward`
+  );
+  return rows.map((r) => r.outward);
+}
+
+export async function isOwnArea(outward: string): Promise<boolean> {
+  if (!outward) return false;
+  const row = await queryOne<{ n: number }>(
+    `SELECT count(*)::int AS n FROM own_areas WHERE outward = $1`,
+    [outward.toUpperCase()]
+  );
+  return (row?.n ?? 0) > 0;
+}
+
+/**
+ * Replaces the whole list in one go, so the page that edits it can be a plain
+ * textarea. Requests already taken keep the side they were given to: `mine` is
+ * recorded on each one when it arrives, never recomputed from this list.
+ */
+export async function setOwnAreas(outwards: string[]): Promise<string[]> {
+  const cleaned = Array.from(
+    new Set(
+      outwards
+        .map((o) => String(o || "").toUpperCase().replace(/[^A-Z0-9]/g, ""))
+        .filter((o) => /^[A-Z]{1,2}\d[A-Z\d]?$/.test(o))
+    )
+  ).sort();
+
+  await query(`DELETE FROM own_areas WHERE NOT (outward = ANY($1::text[]))`, [cleaned]);
+  if (cleaned.length > 0) {
+    await query(
+      `INSERT INTO own_areas (outward)
+       SELECT unnest($1::text[]) ON CONFLICT (outward) DO NOTHING`,
+      [cleaned]
+    );
+  }
+  return cleaned;
 }
 
 const REF_ALPHABET = "ACDEFGHJKLMNPQRTUVWXY3479";
@@ -8038,13 +8087,16 @@ export async function createQuoteRequest(input: {
   }
 
   const covered = await hasCoverage(outward);
+  // Ours to do, not the network's. Settled here and stored, so the request
+  // keeps the side it was given to even if the area list changes later.
+  const mine = await isOwnArea(outward);
   const token = makeRef("R").toLowerCase().replace("-", "");
 
   const row = await queryOne<{ id: number }>(
     `INSERT INTO quote_requests
        (token, postcode, outward, covered, items, notes,
-        customer_name, customer_phone, customer_email, source)
-     VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10)
+        customer_name, customer_phone, customer_email, source, mine)
+     VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11)
      RETURNING id`,
     [
       token,
@@ -8057,13 +8109,33 @@ export async function createQuoteRequest(input: {
       input.customerPhone,
       input.customerEmail,
       input.source ?? "",
+      mine,
     ]
   );
   if (!row) return { ok: false, reason: "Something went wrong — please try again." };
 
   const items = describeRequestItems(lines);
 
-  if (covered) {
+  // Our own area: hand it to RinseHQ and tell nobody else. The network never
+  // sees it, so there is no bidding, no commission and no cleaner to pick.
+  let relayed = false;
+  if (mine) {
+    if (rinseHqEnabled()) {
+      relayed = await forwardToRinseHQ({
+        kind: "quote",
+        name: input.customerName,
+        phone: input.customerPhone,
+        email: input.customerEmail,
+        postcode,
+        items,
+      });
+      if (relayed) {
+        await query(`UPDATE quote_requests SET relayed_at = now() WHERE id = $1`, [
+          row.id,
+        ]);
+      }
+    }
+  } else if (covered) {
     // Fan out to everyone covering the outward. The description names the
     // work and the area but never the customer's contact details — those
     // belong to whichever cleaner the customer picks.
@@ -8087,29 +8159,70 @@ export async function createQuoteRequest(input: {
     }
   }
 
-  await notifyAdmin({
-    subject: `Quote request — ${outward} (${items})`,
-    smsBody:
-      `QUOTE REQUEST: ${outward} — ${items} from ${input.customerName}. ` +
-      (covered
-        ? `Cleaners covering the area have been told.`
-        : `NO COVERAGE — handle from /admin/quotes.`),
-  });
+  // One alert per request, not two. When the handover worked, RinseHQ texts us
+  // as it always does for a website enquiry, so a second text from here would
+  // say the same thing twice. When it failed, this is the only warning there
+  // is, so it has to be loud.
+  if (!mine || !relayed) {
+    await notifyAdmin({
+      subject: `Quote request — ${outward} (${items})`,
+      smsBody:
+        `QUOTE REQUEST: ${outward} — ${items} from ${input.customerName}. ` +
+        (mine
+          ? // Never set up and tried-but-failed are different problems. Crying
+            // wolf about RinseHQ being down, when it was simply never switched
+            // on, teaches us to ignore the one alert that matters.
+            rinseHqEnabled()
+            ? `OUR AREA but it did NOT reach RinseHQ — handle from /admin/quotes.`
+            : `OUR AREA — handle from /admin/quotes.`
+          : covered
+            ? `Cleaners covering the area have been told.`
+            : `NO COVERAGE — handle from /admin/quotes.`),
+    });
+  }
 
+  // Only promise what is actually going to happen. The comparison page is worth
+  // sending to somebody who will have prices to compare; to anyone else it is a
+  // link to an empty screen and a wait for texts that are not coming.
+  const greeting = firstName(input.customerName, "there");
   await notifyCustomer(
     { customer_email: input.customerEmail, customer_phone: input.customerPhone },
-    {
-      subject: "Your quote request is with local cleaners",
-      body:
-        `Thanks ${firstName(input.customerName, "there")} — your request for ${items} ` +
-        `is with vetted local cleaners now. Up to ${MAX_QUOTE_RESPONSES} will send ` +
-        `you their price by text; compare them and book the one you like:\n\n` +
-        `${siteUrl()}/quotes/${token}`,
-      smsBody:
-        `Fresh For Less: thanks ${firstName(input.customerName, "there")}! Up to ` +
-        `${MAX_QUOTE_RESPONSES} local cleaners will text you their price for ` +
-        `${items}. Compare & book: ${siteUrl()}/quotes/${token}`,
-    }
+    mine
+      ? {
+          subject: "We've got your request",
+          body:
+            `Thanks ${greeting} — we've got your request for ${items} in ` +
+            `${postcode}. We cover this area ourselves, so we'll text you our ` +
+            `price shortly. No obligation, and nothing to pay until the work ` +
+            `is done.`,
+          smsBody:
+            `Fresh For Less: thanks ${greeting}! We cover ${outward} ourselves ` +
+            `— we'll text you our price for ${items} shortly.`,
+        }
+      : covered
+        ? {
+            subject: "Your quote request is with local cleaners",
+            body:
+              `Thanks ${greeting} — your request for ${items} ` +
+              `is with vetted local cleaners now. Up to ${MAX_QUOTE_RESPONSES} will send ` +
+              `you their price by text; compare them and book the one you like:\n\n` +
+              `${siteUrl()}/quotes/${token}`,
+            smsBody:
+              `Fresh For Less: thanks ${greeting}! Up to ` +
+              `${MAX_QUOTE_RESPONSES} local cleaners will text you their price for ` +
+              `${items}. Compare & book: ${siteUrl()}/quotes/${token}`,
+          }
+        : {
+            subject: "We've got your request",
+            body:
+              `Thanks ${greeting} — we've got your request for ${items} in ` +
+              `${postcode}. We don't have a cleaner covering ${outward} just ` +
+              `yet, so rather than leave you waiting: we're looking into it and ` +
+              `someone will come back to you either way.`,
+            smsBody:
+              `Fresh For Less: thanks ${greeting}. We don't have a cleaner in ` +
+              `${outward} yet — we're looking into it and will come back to you.`,
+          }
   );
 
   return { ok: true, token };
@@ -8123,12 +8236,14 @@ export async function quoteRequestsForCleaner(cleanerId: number): Promise<
     `SELECT r.id, r.token, r.postcode, r.outward, r.covered, r.items, r.notes,
             r.customer_name, r.customer_phone, r.customer_email,
             r.status, r.accepted_response_id, r.booked_ref, r.source,
+            r.mine, to_char(r.relayed_at, 'YYYY-MM-DD HH24:MI') AS relayed_at,
             to_char(r.created_at, 'YYYY-MM-DD HH24:MI') AS created_at,
             to_char(r.updated_at, 'YYYY-MM-DD HH24:MI') AS updated_at,
             (SELECT count(*)::int FROM quote_responses x WHERE x.request_id = r.id)
               AS response_count
        FROM quote_requests r
       WHERE r.status = 'open'
+        AND NOT r.mine
         AND r.created_at > now() - interval '${QUOTE_REQUEST_OPEN_DAYS} days'
         AND r.outward IN (SELECT outward FROM cleaner_areas WHERE cleaner_id = $1)
         AND NOT EXISTS (
@@ -8216,7 +8331,8 @@ export async function getQuoteRequestByToken(token: string): Promise<
   const request = await queryOne<QuoteRequest>(
     `SELECT id, token, postcode, outward, covered, items, notes,
             customer_name, customer_phone, customer_email,
-            status, accepted_response_id, booked_ref, source,
+            status, accepted_response_id, booked_ref, source, mine,
+            to_char(relayed_at, 'YYYY-MM-DD HH24:MI') AS relayed_at,
             to_char(created_at, 'YYYY-MM-DD HH24:MI') AS created_at,
             to_char(updated_at, 'YYYY-MM-DD HH24:MI') AS updated_at
        FROM quote_requests
@@ -8427,6 +8543,8 @@ export async function listQuoteRequests(limit = 50): Promise<
     `SELECT r.id, r.token, r.postcode, r.outward, r.covered, r.items, r.notes,
             r.customer_name, r.customer_phone, r.customer_email,
             r.status, r.accepted_response_id, r.booked_ref, r.source,
+            r.mine, to_char(r.relayed_at AT TIME ZONE 'Europe/London',
+                            'YYYY-MM-DD HH24:MI') AS relayed_at,
             coalesce(r.booking_chases, 0) AS booking_chases,
             to_char(r.booking_chased_at AT TIME ZONE 'Europe/London',
                     'YYYY-MM-DD HH24:MI') AS booking_chased_at,
@@ -8937,7 +9055,9 @@ export async function withdrawAcceptedQuote(
   }
 
   let offered = 0;
-  if (options.rebroadcast !== false) {
+  // Our own work stays ours even when it is reopened: there was never a
+  // network cleaner on it, and putting one on now would give the job away.
+  if (options.rebroadcast !== false && !request.mine) {
     const covering = await approvedCleanersCovering([request.outward]);
     for (const c of covering) {
       if (cleaner && c.id === cleaner.id) continue;
@@ -8990,6 +9110,7 @@ export async function pushOpenQuoteRequests(): Promise<{ pushed: number }> {
   const waiting = await query<QuoteRequest>(
     `SELECT * FROM quote_requests r
       WHERE r.status = 'open'
+        AND NOT r.mine
         AND r.requote_pushed_at IS NULL
         AND r.created_at > now() - interval '${QUOTE_REQUEST_OPEN_DAYS} days'
         AND r.created_at < now() - interval '4 hours'

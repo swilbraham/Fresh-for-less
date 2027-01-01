@@ -27,6 +27,7 @@ import {
   retryNotification,
   siteUrl,
   deletePriceItem,
+  setOwnAreas,
   generateCommissionInvoices,
   getPriceItems,
   rebroadcastJob,
@@ -288,6 +289,22 @@ export async function deletePriceItemAction(data: FormData) {
   revalidatePath("/admin/prices");
   revalidatePath("/book");
   redirect("/admin/prices?saved=1");
+}
+
+/**
+ * The areas Fresh For Less works itself rather than putting out to the network.
+ *
+ * Typed as free text — "CH41 CH43, CH62" — because that is how somebody thinks
+ * about their own patch, and a postcode the parser doesn't recognise is simply
+ * dropped rather than rejecting the lot. Requests already taken keep whichever
+ * side they were given to; this only changes what happens next.
+ */
+export async function saveOwnAreasAction(data: FormData) {
+  await requireAdmin("/admin/coverage");
+  const raw = field(data, "areas", 2000);
+  const saved = await setOwnAreas(raw.split(/[^A-Za-z0-9]+/));
+  revalidatePath("/admin/coverage");
+  redirect(`/admin/coverage?own=${saved.length}`);
 }
 
 export async function addBundleAction(data: FormData) {

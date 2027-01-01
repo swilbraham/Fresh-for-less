@@ -39,6 +39,7 @@ import {
 import { gbpShort } from "@/lib/marketplace/money";
 import { gbp } from "@/lib/marketplace/money";
 import { Card } from "@/components/marketplace/shell";
+import { rinseHqEnabled } from "@/lib/marketplace/rinsehq";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,9 @@ export default async function QuotesPage({
 }) {
   if (!(await isAdmin())) redirect("/admin");
 
+  // Whether the handover to RinseHQ is switched on at all, so a request of
+  // ours that is simply waiting to be priced doesn't read like a failure.
+  const relayOn = rinseHqEnabled();
   const { error, quoted, offered, added } = await searchParams;
   const [
     quotes,
@@ -362,7 +366,15 @@ export default async function QuotesPage({
                         <a className="underline" href={`tel:${r.customer_phone}`}>
                           {r.customer_phone}
                         </a>
-                        {r.covered ? "" : " · nobody covers this area"}
+                        {r.mine
+                          ? r.relayed_at
+                            ? ` · ours — in RinseHQ ${r.relayed_at}`
+                            : relayOn
+                              ? " · OURS — never reached RinseHQ, price it yourself"
+                              : " · ours — price it yourself"
+                          : r.covered
+                            ? ""
+                            : " · nobody covers this area"}
                       </p>
                       <p className="mt-2 text-sm text-slate-700">
                         {(r.items ?? [])

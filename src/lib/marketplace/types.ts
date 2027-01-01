@@ -50,6 +50,10 @@ export type QuoteRequest = {
   accepted_response_id: number | null;
   booked_ref: string;
   source: string;
+  /** Our own area: we do this one, so it never reaches the network. */
+  mine: boolean;
+  /** When RinseHQ took it, for the ones that are ours. */
+  relayed_at: string | null;
   created_at: string;
   updated_at: string;
 };

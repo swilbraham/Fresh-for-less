@@ -9,7 +9,7 @@
  * Bump whenever STATEMENTS or SEED change. Lets a cold start skip the whole
  * migration with a single query instead of replaying every statement.
  */
-export const SCHEMA_VERSION = 69;
+export const SCHEMA_VERSION = 70;
 
 export const STATEMENTS: string[] = [
   // ---- Platform settings (single row) -------------------------------------
@@ -723,6 +723,28 @@ export const STATEMENTS: string[] = [
   // hand-applied pause (no reason code) is untouched. The apology texts go out
   // from the button on /admin.
   `UPDATE cleaners SET paused_at = NULL, pause_reason = '' WHERE pause_reason = 'overdue'`,
+
+  // ---- Own areas: the work Fresh For Less does itself -----------------------
+  // Fresh For Less is two businesses wearing one coat. In most of the country
+  // it is a marketplace: a request goes out to the cleaners covering that
+  // outward and they bid for it. In the areas listed here it is not — the work
+  // is our own, advertised by us and done by us, so it is never offered to the
+  // network and never earns commission. An empty table means every area is the
+  // network's, which is exactly how things behaved before this existed.
+  `CREATE TABLE IF NOT EXISTS own_areas (
+     outward  text PRIMARY KEY,
+     added_at timestamptz NOT NULL DEFAULT now()
+   )`,
+
+  // Decided once, when the request arrives, and then left alone. Working it out
+  // again later by looking up the area would rewrite history every time the
+  // list changed, and a request that went to the network yesterday did go to
+  // the network, whatever the list says today.
+  `ALTER TABLE quote_requests ADD COLUMN IF NOT EXISTS mine boolean NOT NULL DEFAULT false`,
+
+  // When our own system took it off our hands. Null on a request that is ours
+  // but never made it across, which is the set worth chasing.
+  `ALTER TABLE quote_requests ADD COLUMN IF NOT EXISTS relayed_at timestamptz`,
 
 ];
 

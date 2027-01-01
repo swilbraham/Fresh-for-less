@@ -201,12 +201,18 @@ export default async function QuotesPage({
               {request.responses.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
                   <p className="text-3xl">⏳</p>
+                  {/* Nobody is bidding on our own work, so promising a page
+                      that fills with prices would be describing the wrong
+                      wait entirely. */}
                   <h2 className="mt-3 text-lg font-bold text-slate-900">
-                    Your request is with local cleaners
+                    {request.mine
+                      ? "We're pricing this one up"
+                      : "Your request is with local cleaners"}
                   </h2>
                   <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-                    Quotes usually arrive within a few hours — we&apos;ll text
-                    you each one as it lands. This page updates as they come in.
+                    {request.mine
+                      ? `We cover ${request.outward} ourselves, so this one's with us rather than out to other cleaners. We'll text you our price shortly.`
+                      : "Quotes usually arrive within a few hours — we'll text you each one as it lands. This page updates as they come in."}
                   </p>
                 </div>
               ) : (
