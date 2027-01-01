@@ -48,7 +48,7 @@ const JOB_COLUMNS = `
   j.status, j.cleaner_id,
   j.cancelled_by, j.late_cancellation, j.rescheduled_count,
   j.completion_assumed, j.customer_confirmed, j.cleaner_dispute_reason,
-  j.source, j.discount_pence,
+  j.source, j.discount_pence, j.mine,
   j.held_for_cleaner_id,
   to_char(j.held_until AT TIME ZONE 'Europe/London', 'YYYY-MM-DD HH24:MI') AS held_until,
   (j.held_for_cleaner_id IS NOT NULL AND j.held_until > now()) AS hold_active,
@@ -729,7 +729,12 @@ export async function createBooking(
   // a date, an address and a price is far better than a name on a list, both
   // for the customer and as something to recruit against — but hold it as
   // provisional rather than confirming a slot nobody can work.
-  const covered = await hasCoverage(outward);
+  // Ours to do. We advertise these districts ourselves, so the job is never
+  // put out to the network — and "nobody covers this" is never true of them,
+  // whether or not we hold a cleaner record for the area.
+  const mine = await isOwnArea(outward);
+  const covered = mine || (await hasCoverage(outward));
+  const skipBroadcast = Boolean(input.skipBroadcast) || mine;
   const initialStatus = covered ? "offered" : "provisional";
 
   let job: Job | null = null;
@@ -740,9 +745,9 @@ export async function createBooking(
            (ref, customer_name, customer_email, customer_phone, address_line, town,
             postcode, outward, slot_date, slot_window, items, notes, parking,
             subtotal_pence, total_pence, list_total_pence,
-            commission_pct, commission_pence, status, terms_accepted_at, source)
+            commission_pct, commission_pence, status, terms_accepted_at, source, mine)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10,$11::jsonb,$12,$13,$14,$15,$16,$17,$18,$19,
-                 CASE WHEN $20 THEN now() ELSE NULL END, $21)
+                 CASE WHEN $20 THEN now() ELSE NULL END, $21, $22)
          RETURNING id, ref`,
         [
           makeRef("FFL"),
@@ -766,6 +771,7 @@ export async function createBooking(
           initialStatus,
           input.termsAccepted ?? false,
           input.source ?? "",
+          mine,
         ]
       );
     } catch (error) {
@@ -783,7 +789,7 @@ export async function createBooking(
   // lapses. Unavailable or paused, and it broadcasts as normal.
   let offered = 0;
   let heldFirstRefusal: { name: string; until: string } | null = null;
-  if (covered && !input.skipBroadcast) {
+  if (covered && !skipBroadcast) {
     const preferred = await getPreferredCleanerFor(outward);
     const free =
       preferred &&
@@ -835,11 +841,13 @@ export async function createBooking(
     smsBody: covered
       ? `NEW BOOKING ${saved.ref}: ${saved.postcode}, ${saved.slot_date} ` +
         `${saved.slot_window.toUpperCase()}, ${gbpShort(saved.total_pence)}. ` +
-        `${input.skipBroadcast
-          ? "Going straight to the cleaner you picked."
-          : heldFirstRefusal
-            ? `First refusal: held for ${heldFirstRefusal.name} until ${heldFirstRefusal.until}.`
-            : `Offered to ${offered} cleaner${offered === 1 ? "" : "s"}.`}`
+        `${mine
+          ? "ONE OF OURS — not offered to the network. It's yours to book in."
+          : input.skipBroadcast
+            ? "Going straight to the cleaner you picked."
+            : heldFirstRefusal
+              ? `First refusal: held for ${heldFirstRefusal.name} until ${heldFirstRefusal.until}.`
+              : `Offered to ${offered} cleaner${offered === 1 ? "" : "s"}.`}`
       : `NEW REQUEST ${saved.ref}: ${saved.postcode}, ${saved.slot_date} ` +
         `${saved.slot_window.toUpperCase()}, ${gbpShort(saved.total_pence)}. ` +
         `NO COVER — promised confirmation within 24h.`,
@@ -858,10 +866,13 @@ export async function createBooking(
       `Address: ${saved.address_line}, ${saved.postcode}\n` +
       `Fixed price: ${gbpShort(saved.total_pence)}, payable to your cleaner on the day.\n\n` +
       (covered
-        ? input.skipBroadcast
-          ? `We'll confirm your cleaner's details in a moment.\n\n`
-          : `We're matching you with a vetted cleaner now and will confirm their ` +
-            `details as soon as the job is claimed.\n\n`
+        ? mine
+          ? `We cover ${outward} ourselves, so this one's with us. We'll be in ` +
+            `touch to confirm the details.\n\n`
+          : input.skipBroadcast
+            ? `We'll confirm your cleaner's details in a moment.\n\n`
+            : `We're matching you with a vetted cleaner now and will confirm their ` +
+              `details as soon as the job is claimed.\n\n`
         : `We don't have a cleaner in ${outward} yet, so this is a request ` +
           `rather than a confirmed booking. We'll confirm within 24 hours, or ` +
           `call you to sort something out. You owe nothing either way.\n\n`) +

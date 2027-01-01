@@ -9,7 +9,7 @@
  * Bump whenever STATEMENTS or SEED change. Lets a cold start skip the whole
  * migration with a single query instead of replaying every statement.
  */
-export const SCHEMA_VERSION = 70;
+export const SCHEMA_VERSION = 71;
 
 export const STATEMENTS: string[] = [
   // ---- Platform settings (single row) -------------------------------------
@@ -745,6 +745,11 @@ export const STATEMENTS: string[] = [
   // When our own system took it off our hands. Null on a request that is ours
   // but never made it across, which is the set worth chasing.
   `ALTER TABLE quote_requests ADD COLUMN IF NOT EXISTS relayed_at timestamptz`,
+
+  // The same division on a booking, which is the live front door: instant
+  // price, pick a slot, and the job goes to whoever covers the area — unless
+  // the area is one of ours, in which case it goes to nobody and waits for us.
+  `ALTER TABLE jobs ADD COLUMN IF NOT EXISTS mine boolean NOT NULL DEFAULT false`,
 
 ];
 

@@ -428,6 +428,13 @@ export default async function AdminJobsPage({
                     </td>
                     <td className="px-4 py-3">
                       <StatusPill status={job.status} />
+                      {/* Never went to the network, so "waiting to be claimed"
+                          would be the wrong thing to read into it. */}
+                      {job.mine && (
+                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                          ours — not offered out
+                        </p>
+                      )}
                       {job.status === "cancelled" && job.cancelled_by && (
                         <p className="mt-1 text-xs text-slate-500">
                           by {job.cancelled_by}

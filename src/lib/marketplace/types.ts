@@ -179,6 +179,8 @@ export type Job = {
   hours_until_slot: string | number;
   /** The site that sent this customer, '' when they came here directly. */
   source: string;
+  /** One of our own districts: never offered to the network. */
+  mine: boolean;
   /** Taken off the list price by a discount code; 0 for most jobs. */
   discount_pence: number;
   /** First refusal: while hold_active, only this cleaner can accept. */

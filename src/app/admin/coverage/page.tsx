@@ -153,11 +153,11 @@ export default async function CoveragePage({
 
         <Card
           title="Our own areas"
-          description="Postcode districts Fresh For Less works itself. A request from one of these is never offered to the network — it goes straight to RinseHQ for us to price and do."
+          description="Postcode districts Fresh For Less works itself — the ones you advertise in. A booking from one of these is never offered to the network: it stays here for you to book in. Everywhere else goes out to the cleaners covering that area, exactly as now."
         >
           {own !== "" && (
             <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">
-              Saved — {own} area{own === "1" ? "" : "s"} are ours.
+              Saved — {own} area{own === "1" ? " is" : "s are"} ours.
             </p>
           )}
           <form action={saveOwnAreasAction} className="space-y-3">
@@ -175,6 +175,7 @@ export default async function CoveragePage({
               Just the first half of the postcode, separated however you like.
               Anything that isn&apos;t a real outward code is ignored. Leave it
               empty and every area goes to the network, exactly as before.
+              Bookings already taken keep whichever side they were given to.
             </p>
             <button
               type="submit"
