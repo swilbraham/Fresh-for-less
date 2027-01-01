@@ -160,31 +160,6 @@ export default async function BookPage({
                 aria-hidden
                 className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(59,153,245,0.18),transparent_55%)]"
               />
-              {/* Festive, until Christmas: gentle snow + the offer line. */}
-              <style>{`
-                @keyframes bookSnow {
-                  0% { transform: translate3d(0, -6vh, 0); opacity: 0; }
-                  10% { opacity: 0.7; }
-                  100% { transform: translate3d(var(--drift), 110vh, 0); opacity: 0.25; }
-                }
-              `}</style>
-              <div aria-hidden className="pointer-events-none absolute inset-0">
-                {Array.from({ length: 14 }, (_, i) => (
-                  <span
-                    key={i}
-                    className="absolute top-0 select-none text-white/40"
-                    style={{
-                      left: `${(i * 37) % 100}%`,
-                      fontSize: `${8 + ((i * 7) % 9)}px`,
-                      animation: `bookSnow ${11 + ((i * 13) % 9)}s linear infinite`,
-                      animationDelay: `${-((i * 17) % 11)}s`,
-                      ["--drift" as string]: `${((i % 5) - 2) * 14}px`,
-                    }}
-                  >
-                    ❄
-                  </span>
-                ))}
-              </div>
               <div className="relative mx-auto max-w-3xl px-4 text-center">
                 <p className="text-sm font-semibold uppercase tracking-wide text-accent-400">
                   Carpet cleaning across the UK
@@ -199,7 +174,7 @@ export default async function BookPage({
                 </p>
 
                 <p className="mx-auto mt-5 inline-flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-full border border-amber-300/40 bg-amber-400/10 px-5 py-2 text-sm font-semibold text-amber-300">
-                  🎄 Christmas offer: 3 carpets cleaned for £99 — applied
+                  ✦ New Year offer: 3 carpets cleaned for £99 — applied
                   automatically at checkout
                 </p>
 

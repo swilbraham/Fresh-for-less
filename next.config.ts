@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
       { source: "/3for59/:path*", destination: "/book", permanent: true },
       { source: "/4for99", destination: "/book", permanent: true },
       { source: "/4for99/:path*", destination: "/book", permanent: true },
+      // Last season's landing page. Anything still pointing at it — ads,
+      // an old post, Google's index — lands on the offer that is actually
+      // running rather than on carols in January.
+      { source: "/christmas", destination: "/new-year", permanent: true },
+      { source: "/christmas/:path*", destination: "/new-year", permanent: true },
     ];
   },
 };

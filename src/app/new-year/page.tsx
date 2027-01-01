@@ -10,47 +10,52 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings();
   if (settings.quote_mode) {
     return {
-      title: "Christmas Carpet Cleaning — 3 Local Quotes in Hours",
+      title: "New Year Carpet Cleaning — 3 Local Quotes in Hours",
       description:
-        "Get your carpets and sofas guest-ready for Christmas. Tell us what needs cleaning and up to 3 vetted local cleaners send their best price — compare, pick one, pay nothing upfront. December books out fast.",
-      alternates: { canonical: "/christmas" },
+        "Start the year with carpets that look new. Tell us what needs cleaning and up to 3 vetted local cleaners send their best price — compare, pick one, pay nothing upfront.",
+      alternates: { canonical: "/new-year" },
     };
   }
   return {
-    title: "Christmas Carpet Cleaning — 3 Carpets for £99",
+    title: "New Year Carpet Cleaning — 3 Carpets for £99",
     description:
-      "Get your carpets and sofas guest-ready for Christmas. 3 carpets cleaned for £99 — instant fixed price, nothing to pay upfront, vetted local cleaners across the UK. December books out fast.",
-    alternates: { canonical: "/christmas" },
+      "Start the year with carpets that look new. 3 carpets cleaned for £99 — instant fixed price, nothing to pay upfront, vetted local cleaners across the UK.",
+    alternates: { canonical: "/new-year" },
   };
 }
 
-/** Deterministic snow so the server and client render the same flakes. */
-const SNOWFLAKES = Array.from({ length: 20 }, (_, i) => ({
-  id: i,
-  left: `${(i * 41) % 100}%`,
-  size: 8 + ((i * 7) % 10),
-  duration: 10 + ((i * 13) % 10),
-  delay: -((i * 17) % 12),
-  drift: ((i % 5) - 2) * 16,
-}));
-
 const POINTS = (quoteMode: boolean) => [
-  ["Guest-ready before the big day", "Carpets, sofas and stairs brought back while you get on with everything else December asks of you."],
-  ["Dry in hours, not days", "Hot-water extraction with proper equipment — furniture and tree back in place the same day."],
+  [
+    "A clean start to the year",
+    "Carpets, sofas and stairs brought back after a winter of boots, guests and everything else the house has been through.",
+  ],
+  [
+    "Dry in hours, not days",
+    "Hot-water extraction with proper equipment — furniture back in place the same day, not a room out of action all week.",
+  ],
   quoteMode
-    ? ["Three prices, no ring-around", "Tell us once what needs cleaning and up to three vetted local cleaners send their best price. You pick."]
-    : ["Instant fixed price", "Pick your rooms online and see the exact price in seconds. No home visit, no haggling."],
-  ["Nothing to pay upfront", "A vetted local cleaner is confirmed for your slot; you pay when the work is done."],
+    ? [
+        "Three prices, no ring-around",
+        "Tell us once what needs cleaning and up to three vetted local cleaners send their best price. You pick.",
+      ]
+    : [
+        "Instant fixed price",
+        "Pick your rooms online and see the exact price in seconds. No home visit, no haggling.",
+      ],
+  [
+    "Nothing to pay upfront",
+    "A vetted local cleaner is confirmed for your slot; you pay when the work is done.",
+  ],
 ];
 
 const SPOTS = [
-  ["Red wine", "Gone before the in-laws see it"],
-  ["Gravy & grease", "Lifted from carpets and dining chairs"],
-  ["Muddy paw prints", "Hallways and stairs brought back"],
-  ["Chocolate & sticky fingers", "Sofas and armchairs refreshed"],
+  ["Red wine and spills", "Lifted from carpets and dining chairs"],
+  ["Winter mud and salt", "Hallways, stairs and landings brought back"],
+  ["Muddy paw prints", "Pet traffic cleaned out of the carpet, not just off it"],
+  ["Sticky fingers", "Sofas and armchairs refreshed"],
 ];
 
-export default async function ChristmasPage() {
+export default async function NewYearPage() {
   const settings = await getSettings();
   const quoteMode = settings.quote_mode;
   return (
@@ -59,47 +64,27 @@ export default async function ChristmasPage() {
       <main className="bg-white">
         {/* Hero */}
         <section className="relative overflow-hidden bg-slate-900 pb-20 pt-16 md:pt-24">
-          <style>{`
-            @keyframes fflSnow {
-              0% { transform: translate3d(0, -5vh, 0); opacity: 0; }
-              10% { opacity: 0.8; }
-              100% { transform: translate3d(var(--drift), 110vh, 0); opacity: 0.3; }
-            }
-          `}</style>
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            {SNOWFLAKES.map((flake) => (
-              <span
-                key={flake.id}
-                className="absolute top-0 select-none text-white/50"
-                style={{
-                  left: flake.left,
-                  fontSize: `${flake.size}px`,
-                  animation: `fflSnow ${flake.duration}s linear infinite`,
-                  animationDelay: `${flake.delay}s`,
-                  ["--drift" as string]: `${flake.drift}px`,
-                }}
-              >
-                ❄
-              </span>
-            ))}
-          </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(59,153,245,0.18),transparent_55%)]"
+          />
 
           <div className="relative mx-auto max-w-3xl px-4 text-center">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-primary-300">
               {quoteMode
-                ? "✦ Christmas — 3 quotes from local cleaners, you pick"
-                : "✦ Christmas offer — 3 carpets cleaned for £99"}
+                ? "✦ New Year — 3 quotes from local cleaners, you pick"
+                : "✦ New Year offer — 3 carpets cleaned for £99"}
             </p>
             <h1 className="mt-6 text-4xl font-black leading-tight text-white md:text-5xl">
-              Guest-ready carpets
-              <span className="block text-primary-400">before Christmas</span>
+              Start the year with carpets
+              <span className="block text-primary-400">that look new</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg text-slate-300">
-              The family&rsquo;s coming and the carpets have had a year of life
+              The decorations are down and the carpets have had a year of life
               on them.{" "}
               {quoteMode
-                ? "Tell us what needs cleaning, compare quotes from vetted local cleaners, and the house is ready for the big day."
-                : "Get an instant price, pick a slot, and a vetted local cleaner has the house ready for the big day."}
+                ? "Tell us what needs cleaning, compare quotes from vetted local cleaners, and get the house back to itself."
+                : "Get an instant price, pick a slot, and a vetted local cleaner gets the house back to itself."}
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
@@ -116,7 +101,8 @@ export default async function ChristmasPage() {
               </a>
             </div>
             <p className="mt-4 text-sm text-slate-400">
-              Pre-Christmas slots fill fast — December always books out.
+              January slots go quickly — everyone has the same idea in the first
+              few weeks.
             </p>
           </div>
         </section>
@@ -129,7 +115,7 @@ export default async function ChristmasPage() {
                 {quoteMode ? (
                   <>
                     <p className="text-sm font-semibold uppercase tracking-wide text-primary-600">
-                      How it works this Christmas
+                      How it works
                     </p>
                     <p className="mt-3 text-4xl font-black text-slate-900">
                       3 local quotes, one quick form
@@ -152,7 +138,7 @@ export default async function ChristmasPage() {
                 ) : (
                   <>
                     <p className="text-sm font-semibold uppercase tracking-wide text-primary-600">
-                      The Christmas offer
+                      The New Year offer
                     </p>
                     <p className="mt-3 text-4xl font-black text-slate-900">
                       3 carpets cleaned for £99
@@ -189,15 +175,15 @@ export default async function ChristmasPage() {
           </div>
         </section>
 
-        {/* The festive mess list */}
+        {/* What a winter leaves behind */}
         <section className="bg-slate-50 py-16 md:py-20">
           <div className="mx-auto max-w-5xl px-4 text-center">
             <h2 className="text-3xl font-black text-slate-900">
-              Whatever Christmas throws at your carpets
+              Whatever the last year left behind
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-slate-500">
-              Professional hot-water extraction lifts the stains the big day
-              leaves behind — and the ones already there.
+              Professional hot-water extraction lifts what a winter of traffic
+              puts into a carpet — and what was already there.
             </p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {SPOTS.map(([title, body]) => (
@@ -216,8 +202,8 @@ export default async function ChristmasPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-8 py-4 text-lg font-semibold text-white transition hover:bg-primary-700"
               >
                 {quoteMode
-                  ? "Book before the rush — get my 3 quotes"
-                  : "Book before the rush — 3 carpets £99"}
+                  ? "Book the January rush — get my 3 quotes"
+                  : "Book the January rush — 3 carpets £99"}
               </Link>
               <p className="mt-4 text-sm text-slate-500">
                 Vetted local cleaners across the UK · Fully insured · Pay when

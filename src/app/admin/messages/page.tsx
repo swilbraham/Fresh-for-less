@@ -533,7 +533,7 @@ export default async function MessagesPage({
         <p className="mt-2 text-sm text-slate-500">
           Texts every approved cleaner on the network, whatever area they
           cover. For announcements — a change to the terms, a price change,
-          a shutdown over Christmas. Replies come back to each cleaner&apos;s
+          a shutdown over a bank holiday. Replies come back to each cleaner&apos;s
           own thread above.
         </p>
         <form action={textAllCleanersAction} className="mt-3 space-y-3">
